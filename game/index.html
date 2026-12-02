@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>LEXICHAIN — Every word starts where the last one ended</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315803D'/%3E%3Ctext x='16' y='23' font-size='20' font-family='sans-serif' font-weight='bold' fill='white' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --primary: #15803D;
+    --secondary: #059669;
+    --accent: #D97706;
+    --bg: #FFFFFF;
+    --ink: #0F172A;
+    --muted: #F0F7F3;
+    --muted-ink: #475569;
+    --border: #E2EFE7;
+    --danger: #DC2626;
+    --tile: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Trebuchet MS", Verdana, Geneva, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #app { width: min(1020px, 100%); padding: 8px 16px 12px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header h1 {
+    margin: 0; font-size: 28px; letter-spacing: 2px; color: var(--primary);
+    font-weight: 800;
+  }
+  header h1 .chain { color: var(--accent); }
+  header p { margin: 0; color: var(--muted-ink); font-size: 15px; }
+  header .best { margin-left: auto; font-size: 14px; color: var(--muted-ink); }
+  header .best b { color: var(--ink); }
+
+  /* HUD: only what the player acts on. */
+  #hud {
+    display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 10px;
+    margin: 10px 0;
+  }
+  .hud-card {
+    background: var(--muted); border: 1px solid var(--border); border-radius: 12px;
+    padding: 6px 12px; min-width: 0;
+  }
+  .hud-card .label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-ink); }
+  .hud-card .value { font-size: 22px; font-weight: 800; line-height: 1.1; }
+  .hud-card .sub { font-size: 12px; color: var(--muted-ink); }
+  #timer-card.low .value { color: var(--danger); }
+  #timer-bar { height: 6px; background: var(--border); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  #timer-fill { height: 100%; width: 100%; background: var(--secondary); border-radius: 3px; }
+  #timer-card.low #timer-fill { background: var(--danger); }
+  #chain-card .value { color: var(--accent); }
+  #required-card .value { font-size: 34px; color: var(--primary); }
+  #required-card .value.any { font-size: 22px; color: var(--muted-ink); }
+
+  #play-area { display: grid; grid-template-columns: minmax(0, 520px) 250px; gap: 16px; align-items: start; justify-content: center; }
+  #board-wrap { position: relative; }
+  #board {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    background: var(--muted); border: 1px solid var(--border); border-radius: 16px; padding: 10px;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .tile {
+    aspect-ratio: 1; border: 2px solid var(--border); border-radius: 12px;
+    background: var(--tile); font-size: clamp(20px, 4vw, 30px); font-weight: 800;
+    color: var(--ink); cursor: pointer; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+    font-family: inherit; padding: 0;
+  }
+  .tile:hover { border-color: var(--secondary); }
+  .tile:active { transform: scale(0.96); }
+  .tile.selected { background: var(--primary); color: #fff; border-color: var(--primary); transform: scale(1.06); }
+  .tile.last { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .tile .bonus {
+    position: absolute; top: 2px; right: 5px; font-size: 10px; font-weight: 700;
+    color: var(--accent);
+  }
+  .tile .val {
+    position: absolute; bottom: 2px; right: 5px; font-size: 11px; font-weight: 700;
+    color: var(--muted-ink);
+  }
+  .tile.selected .val, .tile.selected .bonus { color: #D1FAE5; }
+  .tile.wild { background: #FEF3C7; border-color: var(--accent); color: #92400E; }
+  .tile.hint-glow { animation: hintpulse 700ms ease-in-out 2; }
+  @keyframes hintpulse { 50% { background: #FDE68A; transform: scale(1.08); } }
+  #fx {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  }
+  #word-bar {
+    display: flex; flex-direction: column; gap: 8px; margin-top: 8px;
+    background: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px;
+  }
+  .wb-row { display: flex; gap: 8px; align-items: center; }
+  .wb-tools button.action { flex: 1; }
+  #word-preview { flex: 1; min-width: 0; font-size: 24px; font-weight: 800; letter-spacing: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #word-preview.empty { color: var(--muted-ink); font-size: 15px; letter-spacing: 0; font-weight: 400; }
+  #word-preview.valid { color: var(--primary); }
+  #word-preview.invalid { color: var(--danger); }
+  #points-preview { font-size: 16px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+  button.action {
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--border); background: #fff; color: var(--ink);
+    border-radius: 10px; padding: 10px 14px; min-height: 44px;
+  }
+  button.action:hover { border-color: var(--secondary); }
+  button.action.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  button.action.primary:hover { background: #166534; }
+  button.action:disabled { opacity: 0.45; cursor: default; }
+  button.action:focus-visible, .tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #message { min-height: 22px; margin: 6px 2px 0; font-size: 15px; font-weight: 700; }
+  #message.good { color: var(--primary); }
+  #message.bad { color: var(--danger); }
+  #message.info { color: var(--muted-ink); }
+
+  aside#side { display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-ink); }
+  #found-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+  #found-list li { display: flex; justify-content: space-between; padding: 5px 2px; border-bottom: 1px solid var(--border); font-size: 15px; }
+  #found-list li:last-child { border-bottom: none; }
+  #found-list .pts { font-weight: 800; color: var(--accent); }
+  #found-list .empty { color: var(--muted-ink); font-size: 14px; }
+  #frenzy { display: none; text-align: center; font-weight: 800; color: #fff; background: var(--accent); border-radius: 10px; padding: 8px; font-size: 16px; }
+  #frenzy.on { display: block; }
+  #howto-mini { font-size: 14px; line-height: 1.5; color: var(--muted-ink); }
+  #howto-mini b { color: var(--ink); }
+
+  /* Full-screen overlays: title, how-to, pause, round end. */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+    display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .card {
+    background: #fff; border-radius: 18px; max-width: 620px; width: 100%;
+    padding: 28px; max-height: 92dvh; overflow-y: auto;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.35);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 30px; color: var(--primary); letter-spacing: 1px; }
+  .card h2 .chain { color: var(--accent); }
+  .card .tagline { color: var(--muted-ink); margin: 0 0 16px; font-size: 16px; }
+  .card h3 { margin: 18px 0 6px; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-ink); }
+  .card ol, .card ul { margin: 0; padding-left: 22px; line-height: 1.65; font-size: 15px; }
+  .card li b { color: var(--primary); }
+  .card .row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .card .row button.action { flex: 1; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .stat { background: var(--muted); border-radius: 12px; padding: 12px; }
+  .stat .label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-ink); }
+  .stat .value { font-size: 26px; font-weight: 800; }
+  .stat .value.accent { color: var(--accent); }
+  #over-words { columns: 2; column-gap: 20px; margin: 8px 0 0; padding-left: 18px; line-height: 1.6; font-size: 14px; }
+  .kbd {
+    display: inline-block; border: 1px solid var(--border); border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 7px; background: var(--muted); font-size: 13px; font-weight: 700;
+  }
+  footer { margin-top: 8px; font-size: 13px; color: var(--muted-ink); text-align: center; }
+  @media (max-width: 760px) {
+    #play-area { grid-template-columns: 1fr; }
+    #hud { grid-template-columns: 1fr 1fr; }
+    header h1 { font-size: 27px; }
+    aside#side { flex-direction: row; flex-wrap: wrap; }
+    aside#side .panel { flex: 1; min-width: 200px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>LEXI<span class="chain">CHAIN</span></h1>
+    <p>Every word starts where the last one ended.</p>
+    <span class="best">Best score <b id="best-score">0</b> &middot; Best chain <b id="best-chain">0</b></span>
+  </header>
+
+  <section id="hud" aria-label="Game status">
+    <div class="hud-card" id="timer-card">
+      <div class="label">Time left</div>
+      <div class="value" id="timer">1:30</div>
+      <div id="timer-bar"><div id="timer-fill"></div></div>
+    </div>
+    <div class="hud-card">
+      <div class="label">Score</div>
+      <div class="value" id="score">0</div>
+      <div class="sub" id="score-sub">0 words found</div>
+    </div>
+    <div class="hud-card" id="chain-card">
+      <div class="label">Chain &middot; multiplier</div>
+      <div class="value" id="chain">0 &middot; x1</div>
+      <div class="sub" id="chain-sub">First word: any start</div>
+    </div>
+    <div class="hud-card" id="required-card">
+      <div class="label">Next word must start with</div>
+      <div class="value any" id="required">ANY</div>
+    </div>
+  </section>
+
+  <div id="play-area">
+    <div>
+      <div id="board-wrap">
+        <div id="board" role="grid" aria-label="Letter grid"></div>
+        <canvas id="fx" aria-hidden="true"></canvas>
+      </div>
+      <div id="word-bar">
+        <div class="wb-row">
+          <div id="word-preview" class="empty">Drag letters to spell a word</div>
+          <span id="points-preview"></span>
+          <button class="action primary" id="btn-submit" type="button">Submit word</button>
+        </div>
+        <div class="wb-row wb-tools">
+          <button class="action" id="btn-hint" type="button">Hint</button>
+          <button class="action" id="btn-break" type="button" title="Fresh start letter, costs 25 points">Break chain</button>
+          <button class="action" id="btn-clear" type="button">Clear</button>
+        </div>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </div>
+    <aside id="side">
+      <div id="frenzy">FRENZY x2 &middot; <span id="frenzy-time">10</span>s</div>
+      <div class="panel">
+        <h2>Words found</h2>
+        <ul id="found-list"><li class="empty">No words yet. Your first word can start with any letter.</li></ul>
+      </div>
+      <div class="panel" id="howto-mini">
+        <h2>How the chain works</h2>
+        <p><b>1.</b> Drag across touching letters to spell a word of 3+ letters.</p>
+        <p><b>2.</b> The next word must start with the last letter of the word you just played.</p>
+        <p><b>3.</b> Each chained word raises the multiplier, up to x6. Chain 5+ for Frenzy double points.</p>
+        <p><b>★</b> is wild: it fills in any letter. <b>2x</b> doubles a letter, <b>3x</b> triples the word.</p>
+      </div>
+    </aside>
+  </div>
+  <footer>Keyboard: type letters to pick tiles, <span class="kbd">Enter</span> submits, <span class="kbd">Backspace</span> clears, <span class="kbd">P</span> pauses. Mouse or touch: drag across tiles.</footer>
+</div>
+
+<div class="overlay open" id="screen-title" role="dialog" aria-modal="true" aria-labelledby="title-h">
+  <div class="card">
+    <h2 id="title-h">LEXI<span class="chain">CHAIN</span></h2>
+    <p class="tagline">Every word starts where the last one ended. A 90-second word hunt where each word hands its last letter to the next.</p>
+    <h3>How to play</h3>
+    <ol>
+      <li><b>Spell a word</b> by dragging across touching letters. Words need 3 or more letters.</li>
+      <li><b>Chain it:</b> your next word must start with the last letter of the word you just played. The chain is the game: each chained word raises your multiplier, up to x6.</li>
+      <li><b>Score:</b> letter values plus a length bonus, times the chain multiplier. A <b>★</b> tile is wild and fills in any letter. <b>2x</b> doubles a letter, <b>3x</b> triples the whole word.</li>
+      <li><b>Frenzy:</b> reach a chain of 5 and the next 10 seconds pay double points.</li>
+      <li><b>Stuck?</b> Break the chain for 25 points and start fresh with any letter.</li>
+      <li><b>Beat the clock:</b> 90 seconds, as many chained words as you can find. One board per day, same for everyone.</li>
+    </ol>
+    <h3>Controls</h3>
+    <ul>
+      <li>Mouse or touch: drag across tiles, release to submit. <span class="kbd">Enter</span> submits, <span class="kbd">Backspace</span> clears, <span class="kbd">P</span> pauses.</li>
+      <li>Keyboard: type a letter to pick a matching touching tile.</li>
+    </ul>
+    <div class="row">
+      <button class="action primary" id="btn-play" type="button">Play today's board</button>
+      <button class="action" id="btn-howto-close" type="button">Practice board</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="screen-pause" role="dialog" aria-modal="true" aria-labelledby="pause-h">
+  <div class="card">
+    <h2 id="pause-h">Paused</h2>
+    <p class="tagline">The clock is stopped. Your chain is waiting.</p>
+    <div class="row">
+      <button class="action primary" id="btn-resume" type="button">Resume</button>
+      <button class="action" id="btn-quit" type="button">Quit to title</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="screen-over" role="dialog" aria-modal="true" aria-labelledby="over-h">
+  <div class="card">
+    <h2 id="over-h">Time's up</h2>
+    <p class="tagline" id="over-tagline">Round over.</p>
+    <div class="stat-grid">
+      <div class="stat"><div class="label">Score</div><div class="value" id="over-score">0</div></div>
+      <div class="stat"><div class="label">Best word</div><div class="value accent" id="over-best-word">—</div></div>
+      <div class="stat"><div class="label">Words found</div><div class="value" id="over-words-count">0</div></div>
+      <div class="stat"><div class="label">Longest chain</div><div class="value" id="over-chain">0</div></div>
+    </div>
+    <h3>Your words</h3>
+    <ul id="over-words"></ul>
+    <div class="row">
+      <button class="action primary" id="btn-again" type="button">Play again</button>
+      <button class="action" id="btn-title" type="button">Back to title</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

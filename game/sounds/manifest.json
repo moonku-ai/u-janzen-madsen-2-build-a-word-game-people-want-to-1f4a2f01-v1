@@ -1,0 +1,71 @@
+{
+ "theme": null,
+ "format": "ogg",
+ "formats": [
+  "ogg"
+ ],
+ "sounds": [
+  {
+   "name": "tap",
+   "file": "tap.ogg",
+   "files": [
+    "tap.ogg"
+   ],
+   "sound": "click/soft",
+   "dur_s": 0.094,
+   "lufs_max": -19.2,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "valid",
+   "file": "valid.ogg",
+   "files": [
+    "valid.ogg"
+   ],
+   "sound": "success/rise",
+   "dur_s": 1.817,
+   "lufs_max": -17.1,
+   "loop": false,
+   "ok": true,
+   "pitch": "G4"
+  },
+  {
+   "name": "invalid",
+   "file": "invalid.ogg",
+   "files": [
+    "invalid.ogg"
+   ],
+   "sound": "error/knock",
+   "dur_s": 0.577,
+   "lufs_max": -19.6,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "chain",
+   "file": "chain.ogg",
+   "files": [
+    "chain.ogg"
+   ],
+   "sound": "power_up/rise",
+   "dur_s": 2.828,
+   "lufs_max": -15.2,
+   "loop": false,
+   "ok": true,
+   "pitch": "C5"
+  },
+  {
+   "name": "win",
+   "file": "win.ogg",
+   "files": [
+    "win.ogg"
+   ],
+   "sound": "win/chip",
+   "dur_s": 1.778,
+   "lufs_max": -14.0,
+   "loop": false,
+   "ok": true
+  }
+ ]
+}
