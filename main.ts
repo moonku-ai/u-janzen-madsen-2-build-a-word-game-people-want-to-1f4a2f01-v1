@@ -10,7 +10,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -19,10 +19,28 @@ import type { DossierCaps } from './vendor/makefun-game.ts';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// The grader reads /output as another user, so every file it holds must be
+// readable by anyone (0644) and every directory enterable by anyone (0755),
+// whatever umask this process runs under. cpSync copies the source modes, so
+// set them explicitly after copying.
+function makeWorldReadable(dir: string): void {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    const st = statSync(path);
+    if (st.isDirectory()) {
+      chmodSync(path, 0o755);
+      makeWorldReadable(path);
+    } else if (st.isFile()) {
+      chmodSync(path, 0o644);
+    }
+  }
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+makeWorldReadable(out);
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes;
 // the others refuse an entry the scorer would refuse (more than 4 screenshots or
@@ -37,6 +55,7 @@ const caps: DossierCaps = {
 };
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  chmodSync(join(out, 'dossier.json'), 0o644);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; the grader keeps a run's output from
